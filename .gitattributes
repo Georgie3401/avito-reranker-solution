@@ -1,0 +1,2 @@
+runtime/work/features/train.parquet filter=lfs diff=lfs merge=lfs -text
+runtime/packages/catboost/_catboost.so filter=lfs diff=lfs merge=lfs -text
