@@ -30,7 +30,6 @@
 │   └── query-time/{submission.csv,submission-top10.txt}
 └── runtime/
     ├── models/{qwen,qwen8,bge}/  # предобученные энкодеры (без дообучения)
-    ├── packages/             # установленные зависимости
     └── work/                 # детерминированные признаки и кэши OOF/валидации/теста
 ```
 
