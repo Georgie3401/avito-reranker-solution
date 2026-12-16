@@ -9,6 +9,7 @@ import torch
 from transformers import AutoModelForCausalLM, AutoModelForSequenceClassification, AutoTokenizer, DynamicCache
 
 from src.checkpoint import WORK, check_space, save_frame
+from src.download import MODELS, model_files
 from src.paths import BASIC
 
 
@@ -21,6 +22,27 @@ PREFIX = (
 )
 SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 BLOCK = 8192
+
+
+def model_directory(name):
+    """Validate a frozen encoder only when it is needed for scoring."""
+    directory = BASIC/name
+    meta = directory/"revision.json"
+    hint = f"Run python -m src.download {name}"
+    if not meta.is_file():
+        raise FileNotFoundError(f"Missing {meta}. {hint}")
+    info = json.loads(meta.read_text())
+    revision = info.get("sha")
+    if revision != MODELS[name][1]:
+        raise ValueError(f"Unexpected revision for {name}: {revision}")
+    sizes = {f["rfilename"]: f["size"] for f in info.get("siblings", [])}
+    for filename in model_files(name):
+        path = directory/filename
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing {path}. {hint}")
+        if not sizes.get(filename) or path.stat().st_size != sizes[filename]:
+            raise ValueError(f"Incomplete model file: {path}")
+    return directory
 
 
 class BatchedScorer:
@@ -50,7 +72,7 @@ class BatchedScorer:
 class Qwen(BatchedScorer):
     @torch.no_grad()
     def __init__(self, name="qwen", quantized=False, prefix=PREFIX, max_length=128):
-        source = BASIC/name
+        source = model_directory(name)
         kwargs = {}
         if quantized:
             from transformers import BitsAndBytesConfig
@@ -138,7 +160,7 @@ class Qwen(BatchedScorer):
 
 class BGE(BatchedScorer):
     def __init__(self):
-        source = BASIC/"bge"
+        source = model_directory("bge")
         self.tok = AutoTokenizer.from_pretrained(source, local_files_only=True)
         self.model = AutoModelForSequenceClassification.from_pretrained(
             source, local_files_only=True, dtype=torch.bfloat16, attn_implementation="sdpa"

@@ -1,6 +1,7 @@
 """Frozen December 14 ranking recipe, chronological report, export and replay."""
 import argparse
 import hashlib
+import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -51,9 +52,32 @@ def digest(path):
         return hashlib.file_digest(stream,"sha256").hexdigest()
 
 
-def release(dest, reference=None):
-    if dest.exists():
+def check_destination(dest, replace):
+    if dest.is_symlink() or (dest.exists() and (not replace or not dest.is_dir())):
         raise FileExistsError(dest)
+    backup = dest.with_name(f".{dest.name}.previous")
+    if backup.exists() or backup.is_symlink():
+        raise FileExistsError(f"Check the previous submission before continuing: {backup}")
+    return backup
+
+
+def publish(staged, dest, replace):
+    """Keep the backup outside the temporary directory so a failed rollback is recoverable."""
+    backup = check_destination(dest, replace)
+    if not dest.exists():
+        staged.rename(dest)
+        return
+    dest.rename(backup)
+    try:
+        staged.rename(dest)
+    except BaseException:
+        backup.rename(dest)
+        raise
+    shutil.rmtree(backup)
+
+
+def release(dest, reference=None, *, replace=False):
+    check_destination(dest, replace)
     f = frame("test")
     if not f.search_id.is_monotonic_increasing or not pd.MultiIndex.from_frame(f[KEYS]).is_monotonic_increasing:
         raise ValueError("Search and item IDs out of order")
@@ -74,7 +98,7 @@ def release(dest, reference=None):
                     raise ValueError(f"Different {label}/{filename}")
                 lines.append(f"{checksum}  {label}/{filename}\n")
         (staged/"SHA256SUMS").write_text("".join(lines))
-        staged.rename(dest)
+        publish(staged, dest, replace)
     print("Verified both versions at",dest)
 
 

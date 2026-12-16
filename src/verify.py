@@ -14,7 +14,7 @@ from src.features import KEYS
 def verify(directory):
     keys = pd.read_csv("dataset/test.csv", usecols=KEYS, dtype="string", keep_default_na=False)
     scores = pd.read_csv(directory/"submission.csv", dtype={k: "string" for k in KEYS},
-                         keep_default_na=False, float_precision="round_trip")
+                         keep_default_na=False)
     frame = align_predictions(keys, scores).sort_values(KEYS, ignore_index=True)
     header, fingerprint, payload = (directory/"submission-top10.txt").read_text().splitlines()
     if header != HEADER or fingerprint != test_fingerprint(frame):

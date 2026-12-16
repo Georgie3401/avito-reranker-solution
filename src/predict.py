@@ -1,6 +1,5 @@
 """Build any missing test caches from trained weights and export the verified submission."""
 import argparse
-import shutil
 
 import numpy as np
 import pandas as pd
@@ -150,12 +149,7 @@ def main():
     if args.caches_only:
         print("All test prediction caches ready")
         return
-    if SUBMISSION.exists():
-        if SUBMISSION.is_dir():
-            shutil.rmtree(SUBMISSION)
-        else:
-            SUBMISSION.unlink()
-    release(SUBMISSION)
+    release(SUBMISSION, replace=True)
 
 
 if __name__ == "__main__":

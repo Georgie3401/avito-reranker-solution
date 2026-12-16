@@ -5,7 +5,7 @@ import json
 import urllib.request
 from urllib.parse import urlparse
 
-from src.checkpoint import WORK, check_space
+from src.checkpoint import check_space
 from src.paths import BASIC
 
 
@@ -15,8 +15,20 @@ MODELS = {
     "qwen": ("Qwen/Qwen3-Reranker-0.6B", "e61197ed45024b0ed8a2d74b80b4d909f1255473"),
     "bge": ("BAAI/bge-reranker-v2-m3", "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"),
 }
-FILES = ("config.json", "tokenizer_config.json", "tokenizer.json", "special_tokens_map.json",
-         "sentencepiece.bpe.model", "model.safetensors")
+
+
+def model_files(name):
+    """Files required by the local tokenizer and model loaders."""
+    files = ["config.json", "tokenizer_config.json", "tokenizer.json"]
+    if name == "bge":
+        files.extend(["special_tokens_map.json", "sentencepiece.bpe.model"])
+    if name in ("qwen4", "qwen8"):
+        count = 5 if name == "qwen8" else 2
+        files.append("model.safetensors.index.json")
+        files.extend(f"model-{i:05}-of-{count:05}.safetensors" for i in range(1, count+1))
+    else:
+        files.append("model.safetensors")
+    return files
 
 
 class StorageOnly(urllib.request.HTTPRedirectHandler):
@@ -36,8 +48,6 @@ def download(name):
     meta = directory/"revision.json"
     if not meta.exists():
         url = f"https://huggingface.co/api/models/{model}/revision/{revision}?blobs=true"
-        if name in ("qwen4", "qwen8"):
-            url = f"https://huggingface.co/api/models/{model}?blobs=true"
         with opener.open(url, timeout=60) as r:
             data = json.load(r)
         tmp = meta.with_suffix(".partial")
@@ -47,26 +57,17 @@ def download(name):
     if data["sha"] != revision:
         raise ValueError(f"Unexpected revision for {model}")
     remote = {s["rfilename"]: s for s in data["siblings"]}
-    files = FILES
-    if name in ("qwen4", "qwen8"):
-        count = 5 if name == "qwen8" else 2
-        extra = ("model.safetensors.index.json", *(
-            f"model-{i:05}-of-{count:05}.safetensors" for i in range(1, count+1)))
-        if not set(extra).issubset(remote):
-            raise ValueError("Missing Qwen model shards")
-        files += extra
-    elif "model.safetensors" not in remote:
-        raise ValueError("No safetensors file available")
+    files = model_files(name)
+    if missing := set(files).difference(remote):
+        raise ValueError(f"Missing files for {model}: {sorted(missing)}")
     required = 0
     for file in files:
-        if file in remote and not (directory/file).exists():
+        if not (directory/file).exists():
             partial = directory/(file+".part")
             required += max(0, remote[file]["size"]-(partial.stat().st_size if partial.exists() else 0))
     print("Remaining download GiB", round(required/2**30, 3))
     check_space(required)
     for file in files:
-        if file not in remote:
-            continue
         info = remote[file]
         size = info["size"]
         path = directory/file

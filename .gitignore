@@ -1,1 +1,13 @@
-dataset/*.csv
+/!GITIGNOREME/
+/ml.sh
+/.submission.previous/
+
+/.venv/
+__pycache__/
+*.py[cod]
+
+/dataset/*.csv
+/dataset/*.csv.gz
+/runtime/models/
+/runtime/cache/
+/runtime/tmp/

@@ -3,4 +3,4 @@
 # weights, then exports and verifies submission/offline and submission/query-time.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bash ml.sh -m src.predict
+python -u -m src.predict

@@ -98,13 +98,13 @@ def score_model(model, x, idx):
 
 def train_final():
     """Fit the full-active-data PairNet transform and eight final seed models."""
-    check_gpu()
-    OUT.mkdir(parents=True, exist_ok=True)
     transform_path = OUT/"transform.npz"
     paths = [OUT/f"{name}-{seed}.pt" for name in CONFIG for seed in SEEDS]
     if transform_path.exists() and all(path.exists() for path in paths):
         print("PairNet final weights already present")
         return
+    check_gpu()
+    OUT.mkdir(parents=True, exist_ok=True)
     data = augment(train_data(), "train", FEATURES)
     if transform_path.exists():
         state = load_transform(transform_path)
